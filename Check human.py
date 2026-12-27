@@ -198,7 +198,7 @@ class VerifyConfig:
     secret_key: str = field(default_factory=_load_or_create_secret)
     cookie_name: str = "hs_v"
     cookie_ttl: int = 3600
-    cookie_secure: bool = False
+    cookie_secure: bool = True
     session_ttl: int = 180
     pow_difficulty: int = 3
     under_attack_pow_boost: int = 1
@@ -367,6 +367,8 @@ class SessionStore:
                 it = int(now)
                 for k in [k for k, v in self.data.items() if v["exp"] < it]:
                     self.data.pop(k, None)
+            if len(self.data) >= self.max_n:
+                raise RuntimeError("verification session capacity reached")
             self.data[sid] = s
         return sid, dict(s)
 
@@ -609,7 +611,11 @@ class BotShieldMiddleware:
                 await send({"type": "http.response.body", "body": body})
                 return
             diff = self.cfg.pow_difficulty + (self.cfg.under_attack_pow_boost if under_attack else 0)
-            sid, s = await self.sessions.create(ip, ua_h, min(6, diff))
+            try:
+                sid, s = await self.sessions.create(ip, ua_h, min(6, diff))
+            except RuntimeError:
+                await self._json(send, 503, {"ok": False, "error": "challenge-capacity"}, [("Retry-After", "10")])
+                return
             await self._json(send, 200, {"sid": sid, "pow": {"nonce": s["nonce"], "difficulty": s["difficulty"]}, "expires_in": self.cfg.session_ttl})
             return
         if method == "POST" and path == "/__bot/submit":
@@ -739,7 +745,7 @@ def _cfg_from_env() -> VerifyConfig:
         enforce=os.getenv("ENFORCE", "true").lower() == "true",
         trust_xff=trust_xff,
         trusted_proxies=proxies,
-        cookie_secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        cookie_secure=os.getenv("COOKIE_SECURE", "true").lower() == "true",
         pow_difficulty=int(os.getenv("POW_DIFFICULTY", "3")),
         auto_pass_score=int(os.getenv("AUTO_PASS_SCORE", "55")),
         min_pass_score=int(os.getenv("MIN_PASS_SCORE", "20")),
