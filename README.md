@@ -76,3 +76,8 @@ Lưu ý
 KING CHEATS cung cấp các cơ chế giảm thiểu rủi ro và xác minh người dùng. Hiệu quả bảo vệ phụ thuộc vào cấu hình, hạ tầng triển khai và quy mô lưu lượng tấn công.
 
 KING CHEATS — Website Protection System.
+
+
+## Updated multi-language security components
+
+See [SECURITY-ARCHITECTURE.md](SECURITY-ARCHITECTURE.md) for Python, Node.js/TypeScript, Go, reverse-proxy, and Cloudflare deployment guidance. Application middleware is supplementary; upstream edge mitigation is required for volumetric DDoS.
