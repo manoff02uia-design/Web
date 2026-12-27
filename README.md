@@ -1,3 +1,5 @@
+[![Featured on Chợ Dev](https://chodev.pro/api/badges/web?theme=light)](https://chodev.pro/p/web?utm_source=chodev_badge&utm_medium=readme&utm_campaign=featured_on_chodev&ref=badge-web)
+
 KING CHEATS — Website Protection
 
 Hệ thống bảo vệ website bằng Python, kết hợp giám sát và giảm thiểu lưu lượng bất thường với xác minh người dùng.
@@ -31,7 +33,7 @@ Công nghệ
 - Uvicorn
 - asyncio, hashlib, hmac, ipaddress
 - Pillow (tùy chọn, phục vụ CAPTCHA hình ảnh)
-- Linux "/proc/net"
+- Linux `/proc/net`
 - ipset / nftables (tùy chọn)
 
 Cấu trúc
