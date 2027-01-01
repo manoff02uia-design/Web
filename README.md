@@ -14,7 +14,7 @@ Web/
 ├── Check human.py    # Python ASGI Human Shield
 ├── Antiddos.cpp      # C++17 L7 policy primitives
 ├── Check human.cpp   # C++17 verification primitives
-├── deploy/\n│   ├── nginx-guard.conf       # Nginx L7/TLS baseline example\n│   └── osi-hardening.md       # L3–L7 deployment guide\n└── README.md
+├── deploy/\n│   ├── nginx-guard.conf                 # Nginx L7/TLS baseline\n│   ├── nftables-mano-guard.example.nft # Linux L3/L4 example\n│   ├── windows-firewall-audit.ps1       # Windows read-only audit\n│   └── osi-hardening.md                 # L3–L7 deployment guide\n└── README.md
 ```
 
 ## 1. Anti-DDoS Guard — `Antiddos.py`
@@ -131,6 +131,18 @@ Các file C++ là module lõi để tích hợp, không tự mở cổng HTTP v�
 
 The deploy directory adds:
 - [Nginx defensive baseline](deploy/nginx-guard.conf): request rate/connection limits, body/header timeouts, and TLS policy notes. Tune the sample values before production.
-- [OSI L3–L7 hardening guide](deploy/osi-hardening.md): edge ACL and scrubbing, transport protections, session controls, TLS termination, application controls, rollout and validation.
+- [Linux nftables example](deploy/nftables-mano-guard.example.nft): conservative, opt-in L3/L4 host filtering example. It does not flush rules or change the base-chain policy; the administrator must connect its chain to the existing input chain after reviewing the host ruleset.\n- [Windows Firewall audit](deploy/windows-firewall-audit.ps1): read-only report of firewall profiles, listening TCP ports, and enabled inbound allow rules; it does not change firewall settings.\n- [OSI L3–L7 hardening guide](deploy/osi-hardening.md): edge ACL and scrubbing, transport protections, session controls, TLS termination, application controls, rollout and validation.
 
 These are deployment templates and guidance, not an automatically installed firewall. L3 and volumetric L4 enforcement must happen upstream or at the network edge; the Python monitor cannot replace packet-level filtering. TLS/L6 controls belong at a maintained TLS terminator. Review and test all settings in staging before applying them to a live service.
+
+
+## 9. Platform support and CI
+
+The repository is source code and deployment templates for other operators to run on their own infrastructure; the project author does not need to operate a central server.
+
+- **Linux:** Python ASGI modules, Nginx example, and optional nftables host-filtering template. Kernel/edge visibility depends on privileges and platform support.
+- **Windows:** Python/C++ modules can be integrated by the operator; the PowerShell helper is audit-only and does not modify firewall policy.
+- **macOS/Termux:** application-layer Python components may run where dependencies are supported; Linux /proc, ipset, and nftables monitoring/enforcement are not portable to these environments.
+- **C++:** C++17 policy primitives; Check human.cpp additionally requires OpenSSL.
+
+GitHub Actions CI checks Python syntax and compiles the C++ translation units on an Ubuntu runner. Passing CI proves syntax/build compatibility only; it does not prove DDoS effectiveness or production safety.
