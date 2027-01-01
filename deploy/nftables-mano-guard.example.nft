@@ -1,0 +1,29 @@
+#!/usr/sbin/nft -f
+# Conservative opt-in example. Review before use.
+# This file creates a separate chain and DOES NOT attach it to an
+# existing input chain, flush rules, or change default policies.
+# An administrator must add an appropriate jump after reviewing
+# the host's existing firewall rules.
+
+table inet mano_guard {
+    chain mano_guard_input {
+        type filter hook input priority -5; policy accept;
+
+        ct state invalid drop
+
+        # Basic ICMP echo request rate limit; other ICMP remains untouched.
+        ip protocol icmp icmp type echo-request limit rate 10/second burst 20 packets accept
+        ip6 nexthdr icmpv6 icmpv6 type echo-request limit rate 10/second burst 20 packets accept
+
+        # Conservative per-source new TCP connection limit for web ports.
+        tcp dport { 80, 443 } ct state new meter web_new_v4 {
+            ip saddr timeout 1m limit rate over 30/minute
+        } drop
+        tcp dport { 80, 443 } ct state new meter web_new_v6 {
+            ip6 saddr timeout 1m limit rate over 30/minute
+        } drop
+
+        # No blanket UDP blocking: add service-specific rules only
+        # when the required UDP services and source ranges are known.
+    }
+}
