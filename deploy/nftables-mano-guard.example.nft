@@ -23,7 +23,7 @@ table inet mano_guard {
         type inet_service
     }
 
-    chain input_guard {
+    chain mano_guard_input {
         # Drop malformed/invalid connection-tracking states.
         ct state invalid counter drop
 
