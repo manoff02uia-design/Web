@@ -80,29 +80,7 @@ Do repository hiện chỉ giữ hai file mã nguồn và README, hãy cài các
 3. Đọc phần cấu hình mặc định trong từng file trước khi triển khai. Đặc biệt:
    - Chỉ bật tin cậy `X-Forwarded-For` khi đã khai báo đúng proxy đáng tin cậy.
    - Giữ secret key an toàn; không commit secret, cookie key hoặc dữ liệu banlist chứa thông tin nhạy cảm.
-   - Bảo vệ API quản trị và chỉ mở endpoint quản trị trong mạng tin cậy.
+   - Bảo vệ API quản trị và chỉ mở endpoint
+   - lquản trị trong mạng tin cậy.
    - Kiểm tra cấu hình firewall và quyền ipset/nftables trước khi bật chặn kernel.
    - Thử nghiệm ở staging và theo dõi false positive trước khi bật enforce trên production.
-
-## Giới hạn và lưu ý bảo mật
-
-- Đây không phải dịch vụ scrubbing hay giải pháp chống DDoS ở cấp nhà mạng.
-- Lọc ở tầng ứng dụng không thể cứu máy chủ nếu đường truyền upstream đã bị bão hòa.
-- WAF-lite dựa trên mẫu/regex, không thay thế WAF chuyên dụng hoặc quy trình kiểm thử bảo mật.
-- Một số trạng thái, bộ đếm và session được lưu trong bộ nhớ của process; nhiều worker hoặc nhiều máy chủ cần kiến trúc chia sẻ trạng thái phù hợp.
-- Chặn IP có thể ảnh hưởng người dùng dùng chung NAT, proxy hoặc mạng di động. Tránh ngưỡng quá chặt.
-- Fingerprint, CAPTCHA và Proof-of-Work có thể gây bất tiện hoặc loại nhầm người dùng hợp lệ; cần có phương án giám sát và điều chỉnh.
-- Cấu hình proxy sai có thể khiến hệ thống nhận diện sai IP nguồn.
-- Hãy cập nhật dependency, giới hạn quyền tiến trình, sao lưu cấu hình và kiểm tra log định kỳ.
-
-## Đóng góp
-
-Báo lỗi hoặc đề xuất cải tiến bằng GitHub Issues. Khi gửi báo cáo, hãy cung cấp phiên bản Python, hệ điều hành, cấu hình đã lược bỏ thông tin bí mật và log liên quan.
-
-## License
-
-Chưa chỉ định giấy phép sử dụng trong repository. Vui lòng liên hệ chủ dự án trước khi phân phối lại hoặc sử dụng trong sản phẩm thương mại.
-
----
-
-**KING CHEATS — Website Protection System**
