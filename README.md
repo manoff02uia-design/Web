@@ -151,3 +151,30 @@ The repository is source code and deployment templates for other operators to ru
 - **Windows:** Python/C++ modules can be integrated by the operator; the PowerShell helper is audit-only and does not modify firewall policy.
 - **macOS/Termux:** application-layer Python components may run where dependencies are supported; Linux /proc, ipset, and nftables monitoring/enforcement are not portable to these environments.
 - **C++:** C++17 policy primitives; Check human.cpp additionally requires OpenSSL.
+
+## 10. Gắn vào website FastAPI
+
+Đây là cách tích hợp nhanh cho website ASGI/FastAPI đang chạy trên máy chủ của bạn:
+
+1. Tải `Antiddos.py` vào thư mục dự án website.
+2. Cài thư viện: `python -m pip install fastapi uvicorn`.
+3. Tạo file `main.py`:
+
+```python
+from fastapi import FastAPI
+from Antiddos import L4Config, L7Config, create_antiddos_app
+
+site = FastAPI()
+
+@site.get("/")
+async def home():
+    return {"message": "Website is running"}
+
+app, monitor = create_antiddos_app(site, L4Config(), L7Config())
+monitor.start()
+```
+
+4. Chạy website: `uvicorn main:app --host 127.0.0.1 --port 8000`.
+5. Đặt Nginx hoặc reverse proxy có bảo vệ DDoS phía trước website; cấu hình proxy và giới hạn kết nối phù hợp.
+
+Trong ví dụ này, website gốc được mount tại đường dẫn `/app` (ví dụ `/app/`). Hãy kiểm tra route trước khi đưa vào production. Chỉ bật tin cậy proxy header khi đã khai báo đúng proxy tin cậy. Không chạy tiến trình monitor nhiều lần trong cùng một worker. Các tính năng firewall/kernel cần Linux và quyền phù hợp; middleware không thay thế bảo vệ L3/L4 ở upstream.
