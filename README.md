@@ -14,7 +14,7 @@ Web/
 ├── Check human.py    # Python ASGI Human Shield
 ├── Antiddos.cpp      # C++17 L7 policy primitives
 ├── Check human.cpp   # C++17 verification primitives
-└── README.md
+├── deploy/\n│   ├── nginx-guard.conf       # Nginx L7/TLS baseline example\n│   └── osi-hardening.md       # L3–L7 deployment guide\n└── README.md
 ```
 
 ## 1. Anti-DDoS Guard — `Antiddos.py`
@@ -125,3 +125,12 @@ Các file C++ là module lõi để tích hợp, không tự mở cổng HTTP v�
 - C++ files hiện là primitives tích hợp, không phải server hoàn chỉnh và chưa parity với toàn bộ Python.
 
 **Khuyến nghị:** ưu tiên edge scrubbing + firewall/kernel controls cho L3/L4, reverse proxy limits cho HTTP/2/3 và slow clients, sau đó mới dùng Python/C++ application policy cho L7 và xác minh người dùng.
+
+
+## 8. Deployment examples for layered L3–L7 protection
+
+The deploy directory adds:
+- [Nginx defensive baseline](deploy/nginx-guard.conf): request rate/connection limits, body/header timeouts, and TLS policy notes. Tune the sample values before production.
+- [OSI L3–L7 hardening guide](deploy/osi-hardening.md): edge ACL and scrubbing, transport protections, session controls, TLS termination, application controls, rollout and validation.
+
+These are deployment templates and guidance, not an automatically installed firewall. L3 and volumetric L4 enforcement must happen upstream or at the network edge; the Python monitor cannot replace packet-level filtering. TLS/L6 controls belong at a maintained TLS terminator. Review and test all settings in staging before applying them to a live service.
