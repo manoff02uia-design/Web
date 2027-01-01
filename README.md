@@ -27,7 +27,7 @@ Web/
 - Giảm cache-busting/query variation, flood vào endpoint nhạy cảm và request tới đường dẫn quản trị/tài nguyên nhạy cảm.
 - WAF-lite kiểm tra một số dấu hiệu traversal, SQL injection, XSS, SSRF và command injection; đây không phải WAF chuyên dụng.
 - Chế độ Under-Attack, audit log, metrics, blocklist IPv4/IPv6 và quản lý ban/unban.
-- Giới hạn số bucket/trạng thái theo dõi để giảm nguy cơ cạn RAM khi có nhiều IP hoặc key khác nhau.
+- Giới hạn số bucket của rate limiter để giảm nguy cơ cạn RAM khi có nhiều IP hoặc key khác nhau.
 
 Các biện pháp này giúp giảm HTTP/HTTPS GET/POST flood, một phần cache-busting, bot/probe, và request logic/quota abuse ở mức request. Slowloris/slow POST được giảm thiểu một phần nhờ giới hạn thời gian đọc body và giới hạn kết nối/request; timeout và connection limits ở reverse proxy vẫn rất quan trọng.
 
