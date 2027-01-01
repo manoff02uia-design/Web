@@ -14,7 +14,12 @@ Web/
 ├── Check human.py    # Python ASGI Human Shield
 ├── Antiddos.cpp      # C++17 L7 policy primitives
 ├── Check human.cpp   # C++17 verification primitives
-├── deploy/\n│   ├── nginx-guard.conf                 # Nginx L7/TLS baseline\n│   ├── nftables-mano-guard.example.nft # Linux L3/L4 example\n│   ├── windows-firewall-audit.ps1       # Windows read-only audit\n│   └── osi-hardening.md                 # L3–L7 deployment guide\n└── README.md
+├── deploy/
+│   ├── nginx-guard.conf                 # Nginx L7/TLS baseline
+│   ├── nftables-mano-guard.example.nft # Linux L3/L4 example
+│   ├── windows-firewall-audit.ps1       # Windows read-only audit
+│   └── osi-hardening.md                 # L3–L7 deployment guide
+└── README.md
 ```
 
 ## 1. Anti-DDoS Guard — `Antiddos.py`
@@ -131,7 +136,9 @@ Các file C++ là module lõi để tích hợp, không tự mở cổng HTTP v�
 
 The deploy directory adds:
 - [Nginx defensive baseline](deploy/nginx-guard.conf): request rate/connection limits, body/header timeouts, and TLS policy notes. Tune the sample values before production.
-- [Linux nftables example](deploy/nftables-mano-guard.example.nft): conservative, opt-in L3/L4 host filtering example. It does not flush rules or change the base-chain policy; the administrator must connect its chain to the existing input chain after reviewing the host ruleset.\n- [Windows Firewall audit](deploy/windows-firewall-audit.ps1): read-only report of firewall profiles, listening TCP ports, and enabled inbound allow rules; it does not change firewall settings.\n- [OSI L3–L7 hardening guide](deploy/osi-hardening.md): edge ACL and scrubbing, transport protections, session controls, TLS termination, application controls, rollout and validation.
+- [Linux nftables example](deploy/nftables-mano-guard.example.nft): conservative, opt-in L3/L4 host filtering example. It does not flush rules or change the base-chain policy; the administrator must connect its chain to the existing input chain after reviewing the host ruleset.
+- [Windows Firewall audit](deploy/windows-firewall-audit.ps1): read-only report of firewall profiles, listening TCP ports, and enabled inbound allow rules; it does not change firewall settings.
+- [OSI L3–L7 hardening guide](deploy/osi-hardening.md): edge ACL and scrubbing, transport protections, session controls, TLS termination, application controls, rollout and validation.
 
 These are deployment templates and guidance, not an automatically installed firewall. L3 and volumetric L4 enforcement must happen upstream or at the network edge; the Python monitor cannot replace packet-level filtering. TLS/L6 controls belong at a maintained TLS terminator. Review and test all settings in staging before applying them to a live service.
 
