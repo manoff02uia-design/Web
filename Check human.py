@@ -174,11 +174,16 @@ def _extract_ip(scope: dict, trust_xff: bool, trusted_proxies=()) -> str:
     return peer_ip
 
 async def _read_body_limited(receive, max_bytes: int, timeout: float) -> tuple[bytes, Optional[str]]:
+    # One deadline for the complete body prevents slow clients resetting the timer.
     chunks = []
     total = 0
+    deadline = time.monotonic() + max(0.1, float(timeout))
     while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return b"", "timeout"
         try:
-            msg = await asyncio.wait_for(receive(), timeout=timeout)
+            msg = await asyncio.wait_for(receive(), timeout=remaining)
         except asyncio.TimeoutError:
             return b"", "timeout"
         if msg.get("type") == "http.disconnect":
@@ -275,19 +280,23 @@ class TokenBucket:
         self.lock = threading.Lock()
 
     def consume(self, key: str, cost: float = 1.0) -> bool:
+        # Keep attacker-controlled source keys from growing state without bound.
+        if not isinstance(key, str) or not key or not (0 < cost <= self.cap):
+            return False
         now = time.monotonic_ns()
         with self.lock:
             b = self.buckets.get(key)
             if b is None:
                 if len(self.buckets) >= self.max_keys:
                     self._gc_locked(now, stale_ns=120_000_000_000)
+                if len(self.buckets) >= self.max_keys:
+                    return False
                 self.buckets[key] = [self.cap - cost, now]
-                return self.cap >= cost
+                return True
             tokens, last = b
-            dt = (now - last) / 1_000_000_000.0
-            if dt > 0:
-                tokens = min(self.cap, tokens + dt * self.refill)
-                b[1] = now
+            dt = max(0.0, (now - last) / 1_000_000_000.0)
+            tokens = min(self.cap, tokens + dt * self.refill)
+            b[1] = now
             if tokens >= cost:
                 b[0] = tokens - cost
                 return True
