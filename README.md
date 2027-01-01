@@ -2,85 +2,126 @@
 
 # KING CHEATS — Website Protection
 
-**Bộ công cụ bảo vệ website gồm Anti-DDoS Guard và Human Shield**, viết bằng Python. Dự án tập trung vào giám sát kết nối, giới hạn yêu cầu, lọc request đáng ngờ và xác minh trình duyệt trước khi cho phép truy cập.
+Bộ công cụ phòng thủ website gồm **Anti-DDoS Guard** và **Human Shield**. Trọng tâm là giảm tải L7 tại ứng dụng, quan sát tình trạng L4 trên Linux, giới hạn tài nguyên và xác minh phiên truy cập. Có thêm hai module C++17 dạng primitive để tích hợp vào hệ thống riêng.
 
-> Đây là lớp bảo vệ bổ sung ở máy chủ/ứng dụng. Không có middleware Python nào có thể tự xử lý mọi cuộc tấn công volumetric vượt quá băng thông hoặc năng lực đường truyền. Với hệ thống public-facing, hãy kết hợp bảo vệ từ CDN, nhà cung cấp hosting hoặc ISP.
+> **Giới hạn quan trọng:** mã chạy trên origin không thể cứu đường truyền đã bị nghẽn trước khi packet tới máy chủ. Volumetric L3/L4 cần CDN/ISP/hosting có năng lực scrubbing, ACL ở edge và firewall/kernel. Không có cam kết chống được mọi DDoS; hãy triển khai theo nhiều lớp.
 
-## Thành phần
-
-### 1. Anti-DDoS Guard — `Antiddos.py`
-
-Lớp giám sát và giảm thiểu lưu lượng bất thường, gồm:
-
-- Theo dõi trạng thái kết nối TCP/UDP trên Linux.
-- Phát hiện dấu hiệu bất thường như SYN/UDP flood và port scanning.
-- Giới hạn tốc độ request toàn cục và theo đường dẫn.
-- Theo dõi số lượng kết nối và các trạng thái TCP.
-- WAF-lite kiểm tra một số mẫu request phổ biến, chẳng hạn traversal, SQLi/XSS và dấu hiệu truy cập tài nguyên nhạy cảm.
-- Hỗ trợ địa chỉ IP và mạng CIDR IPv4/IPv6.
-- Danh sách IP/CIDR cần chặn; hỗ trợ tải blocklist từ URL đã cấu hình.
-- Tự chuyển sang chế độ Under-Attack khi lưu lượng vượt ngưỡng.
-- Quản lý ban/unban, ghi audit log và cung cấp bộ đếm metrics.
-- Tùy chọn tích hợp cơ chế chặn ở kernel thông qua ipset/nftables khi môi trường hỗ trợ.
-
-### 2. Human Shield — `Check human.py`
-
-Lớp xác minh trình duyệt/người dùng, gồm:
-
-- Proof-of-Work dựa trên SHA-256.
-- CAPTCHA hình ảnh; có phép toán dự phòng khi không tạo được ảnh.
-- Phân tích một số tín hiệu tương tác trình duyệt và browser fingerprint.
-- Session xác minh có thời hạn, liên kết với IP và User-Agent.
-- Cookie xác minh có chữ ký HMAC-SHA256.
-- Giới hạn tốc độ cho các endpoint challenge và submit.
-- Honeypot và giới hạn số lần thử CAPTCHA.
-- Có thể điều chỉnh mức xác minh qua cấu hình.
-
-Các tín hiệu fingerprint và hành vi chỉ mang tính heuristic; không thể khẳng định tuyệt đối một request là bot hay người thật. Nên kiểm thử với người dùng hợp lệ trước khi bật chế độ enforce trên website đang hoạt động.
-
-## Cấu trúc repository
+## Repository
 
 ```text
 Web/
-├── Antiddos.py
-├── Check human.py
+├── Antiddos.py       # Python ASGI Anti-DDoS Guard
+├── Check human.py    # Python ASGI Human Shield
+├── Antiddos.cpp      # C++17 L7 policy primitives
+├── Check human.cpp   # C++17 verification primitives
 └── README.md
 ```
 
-## Yêu cầu
+## 1. Anti-DDoS Guard — `Antiddos.py`
 
-- Python 3.10 trở lên.
-- Linux được khuyến nghị cho các chức năng giám sát L4 và tích hợp chặn ở kernel.
-- Các thư viện Python mà mã nguồn import tại runtime, bao gồm FastAPI và Uvicorn cho thành phần ASGI.
-- Pillow là tùy chọn cho CAPTCHA hình ảnh.
-- Quyền hệ thống phù hợp nếu bật ipset/nftables.
+### L7 — lớp được xử lý trực tiếp trong ứng dụng
 
-Do repository hiện chỉ giữ hai file mã nguồn và README, hãy cài các dependency cần thiết trong môi trường triển khai theo những import và tính năng bạn bật. Không chạy ứng dụng với quyền root nếu không cần thiết.
+- Giới hạn request toàn cục, theo IP và theo path bằng token bucket.
+- Giới hạn request đồng thời, kích thước body, URL, query, số header và thời gian đọc body.
+- Phát hiện request có dấu hiệu HTTP request smuggling như kết hợp Transfer-Encoding và Content-Length hoặc Content-Length mâu thuẫn.
+- Giảm cache-busting/query variation, flood vào endpoint nhạy cảm và request tới đường dẫn quản trị/tài nguyên nhạy cảm.
+- WAF-lite kiểm tra một số dấu hiệu traversal, SQL injection, XSS, SSRF và command injection; đây không phải WAF chuyên dụng.
+- Chế độ Under-Attack, audit log, metrics, blocklist IPv4/IPv6 và quản lý ban/unban.
+- Giới hạn số bucket/trạng thái theo dõi để giảm nguy cơ cạn RAM khi có nhiều IP hoặc key khác nhau.
 
-## Triển khai và cấu hình
+Các biện pháp này giúp giảm HTTP/HTTPS GET/POST flood, một phần cache-busting, bot/probe, và request logic/quota abuse ở mức request. Slowloris/slow POST được giảm thiểu một phần nhờ giới hạn thời gian đọc body và giới hạn kết nối/request; timeout và connection limits ở reverse proxy vẫn rất quan trọng.
 
-1. Clone repository:
+### L4 — quan sát tại host và chặn theo IP
 
-   ```bash
-   git clone https://github.com/manoff02uia-design/Web.git
-   cd Web
-   ```
+- Đọc trạng thái TCP từ `/proc/net/tcp` và `tcp6`, theo dõi SYN-RECV, ESTABLISHED, TIME-WAIT, CLOSE-WAIT và FIN-WAIT.
+- Theo dõi socket UDP, conntrack, ListenOverflows/ListenDrops, softnet drops và chỉ báo ICMP.
+- Phát hiện dấu hiệu tăng bất thường của SYN, kết nối, UDP socket và port scanning.
+- Có thể dùng ipset/nftables để áp dụng IP ban khi hệ thống hỗ trợ và được cấp quyền phù hợp.
 
-2. Tạo môi trường ảo và cài các dependency cần thiết:
+**Không được hiểu nhầm các chỉ số socket là packet-level detector.** ACK/RST/FIN/PSH-ACK flood, SYN-ACK flood, fragmentation/Teardrop, GRE/IPsec, QUIC Initial và reflection/amplification (DNS, NTP, Memcached, Redis, MongoDB, Elasticsearch, SSDP/UPnP/WSD, SNMP, CLDAP, CoAP, QUIC) cần telemetry/ACL ở network edge, firewall hoặc hệ thống scrubbing. Module hiện tại không giải mã hay phân tích đầy đủ từng packet/protocol này và không tự hấp thụ được lưu lượng volumetric.
 
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate
-   python -m pip install --upgrade pip
-   python -m pip install fastapi uvicorn pillow
-   ```
+## 2. Human Shield — `Check human.py`
 
-   Trên Windows, kích hoạt môi trường bằng `.venv\\Scripts\\activate`. Pillow chỉ cần thiết nếu sử dụng CAPTCHA hình ảnh; các tính năng L4 phụ thuộc môi trường Linux và công cụ hệ thống tương ứng.
+- Proof-of-Work SHA-256 có độ khó điều chỉnh và tăng khi hệ thống ở Under-Attack.
+- CAPTCHA hình ảnh, có phép toán dự phòng; giới hạn số lần thử.
+- Session ngắn hạn, gắn với IP và User-Agent.
+- Cookie xác minh có HMAC-SHA256, HttpOnly, SameSite và Secure theo cấu hình.
+- Rate limit cho challenge/submit, honeypot và kiểm tra tín hiệu trình duyệt.
+- Body JSON có giới hạn kích thước và deadline đọc tổng thể; session store có giới hạn dung lượng.
 
-3. Đọc phần cấu hình mặc định trong từng file trước khi triển khai. Đặc biệt:
-   - Chỉ bật tin cậy `X-Forwarded-For` khi đã khai báo đúng proxy đáng tin cậy.
-   - Giữ secret key an toàn; không commit secret, cookie key hoặc dữ liệu banlist chứa thông tin nhạy cảm.
-   - Bảo vệ API quản trị và chỉ mở endpoint
-   - lquản trị trong mạng tin cậy.
-   - Kiểm tra cấu hình firewall và quyền ipset/nftables trước khi bật chặn kernel.
-   - Thử nghiệm ở staging và theo dõi false positive trước khi bật enforce trên production.
+Human Shield là lớp xác minh bổ sung cho HTTP. Không dùng browser fingerprint hoặc telemetry làm bằng chứng duy nhất để kết luận người dùng là bot; thiết bị hỗ trợ, trình duyệt riêng tư và mạng di động có thể tạo false positive.
+
+## 3. C++ modules
+
+### `Antiddos.cpp`
+
+C++17 policy primitives gồm token bucket có giới hạn số key và L7 request policy cơ bản: method, URL, header count, body size, message-length ambiguity, global/IP/path rate limit. Đây là thư viện lõi để tích hợp; **chưa phải reverse proxy, packet filter hay bản port đầy đủ của Python**.
+
+### `Check human.cpp`
+
+C++17 primitives cho rate limit, session store giới hạn dung lượng, SHA-256 Proof-of-Work và HMAC-SHA256 cookie signing/verification. Cần OpenSSL. Phần gọi HTTP, CAPTCHA UI, cookie expiry/IP/UA policy và tích hợp web server do ứng dụng chủ quản đảm nhiệm.
+
+## 4. Phạm vi giao thức / abuse
+
+| Loại lưu lượng hoặc abuse | Lớp xử lý phù hợp |
+|---|---|
+| UDP, TCP SYN/SYN-ACK, ACK/RST/FIN/PSH-ACK | Edge firewall, SYN protection, kernel telemetry; Python monitor chỉ quan sát một số trạng thái socket |
+| GRE/IPsec, fragmentation/Teardrop | Network firewall/edge; không được phân tích đầy đủ bởi ASGI middleware |
+| QUIC/HTTP/3 flood, HTTP/2 Rapid Reset/stream abuse | CDN hoặc reverse proxy hỗ trợ HTTP/2/3; giới hạn stream/concurrency tại proxy |
+| DNS query/NXDOMAIN/Water Torture/random-QNAME | DNS authoritative/recursive provider, DNS firewall và rate limiting chuyên dụng |
+| Reflection/amplification | Chặn dịch vụ UDP không cần thiết, anti-spoofing BCP38 ở upstream và scrubbing |
+| HTTP GET/POST, cache-busting, endpoint abuse | L7 rate limit, cache policy, WAF, quota và application controls |
+| Slowloris/slow POST | Proxy read/header/body timeout, connection caps và body deadline |
+| WebSocket/SSE/gRPC/GraphQL | Giới hạn connection, stream, message size, query depth/complexity, concurrency và quota ở gateway/app |
+| SIP/VoIP, game UDP/query, VPN, MQTT | Gateway/protocol-aware firewall và rate limit riêng cho từng dịch vụ |
+
+Không phải mọi giao thức đều đi qua HTTP middleware. Với WebSocket, SSE, gRPC, GraphQL, DNS, SIP, game UDP, VPN và MQTT, cần cấu hình gateway/service tương ứng; không nên coi việc thêm regex WAF là đủ.
+
+## 5. Cài đặt
+
+### Python
+
+Yêu cầu Python 3.10+. Linux được khuyến nghị cho phần giám sát L4 và tích hợp kernel. Tạo môi trường ảo:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install fastapi uvicorn pillow
+```
+
+Pillow là tùy chọn cho CAPTCHA hình ảnh. Cần cài thêm dependency nếu ứng dụng tích hợp có import khác. Trên Windows, kích hoạt bằng `.venv\\Scripts\\activate`.
+
+### C++
+
+Yêu cầu compiler hỗ trợ C++17. `Check human.cpp` cần OpenSSL development headers/libraries.
+
+```bash
+g++ -std=c++17 -O2 -c Antiddos.cpp -o Antiddos.o
+g++ -std=c++17 -O2 -c "Check human.cpp" -o CheckHuman.o
+# Check human.cpp cần thêm -lcrypto khi liên kết executable:
+g++ -std=c++17 -O2 your_app.cpp "Check human.cpp" -lcrypto -o your_app
+```
+
+Các file C++ là module lõi để tích hợp, không tự mở cổng HTTP và không tự cấu hình firewall.
+
+## 6. Triển khai an toàn
+
+1. Đặt CDN/reverse proxy có bảo vệ DDoS ở trước origin; chỉ cho phép origin nhận traffic từ proxy tin cậy.
+2. Chỉ bật trust proxy khi khai báo chính xác CIDR của proxy. Không tin `X-Forwarded-For` từ client Internet.
+3. Đặt timeout, header/body size, connection limit, HTTP/2 stream limit và HTTP/3 policy tại reverse proxy.
+4. Chỉ bật ipset/nftables khi hiểu rõ rule và có quyền quản trị phù hợp; tránh tự động ban theo một chỉ số đơn lẻ.
+5. Dùng secret ngẫu nhiên dài, không commit secret hoặc file banlist.
+6. Chạy staging trước, theo dõi metrics/false positive và chuẩn bị cách rollback.
+7. Với DNS, SIP, MQTT, VPN, game UDP và các dịch vụ không phải HTTP, cấu hình bảo vệ tại chính gateway/service đó.
+
+## 7. Những gì dự án không cam kết
+
+- Không thay thế CDN/ISP scrubbing hoặc bảo vệ volumetric ở upstream.
+- Không bảo đảm nhận diện chính xác mọi bot hoặc mọi biến thể DDoS.
+- Không phân tích đầy đủ packet flags, fragment, GRE/IPsec, QUIC hay giao thức UDP chuyên biệt ở tầng packet.
+- Không phải WAF chuyên dụng; regex có thể có false positive/false negative.
+- Trạng thái trong RAM không tự đồng bộ giữa nhiều worker/máy chủ; production nhiều node cần shared store hoặc edge enforcement.
+- C++ files hiện là primitives tích hợp, không phải server hoàn chỉnh và chưa parity với toàn bộ Python.
+
+**Khuyến nghị:** ưu tiên edge scrubbing + firewall/kernel controls cho L3/L4, reverse proxy limits cho HTTP/2/3 và slow clients, sau đó mới dùng Python/C++ application policy cho L7 và xác minh người dùng.
