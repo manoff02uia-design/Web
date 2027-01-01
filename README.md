@@ -151,5 +151,3 @@ The repository is source code and deployment templates for other operators to ru
 - **Windows:** Python/C++ modules can be integrated by the operator; the PowerShell helper is audit-only and does not modify firewall policy.
 - **macOS/Termux:** application-layer Python components may run where dependencies are supported; Linux /proc, ipset, and nftables monitoring/enforcement are not portable to these environments.
 - **C++:** C++17 policy primitives; Check human.cpp additionally requires OpenSSL.
-
-GitHub Actions CI checks Python syntax and compiles the C++ translation units on an Ubuntu runner. Passing CI proves syntax/build compatibility only; it does not prove DDoS effectiveness or production safety.
